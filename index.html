@@ -1,1 +1,234 @@
-The full content of the current correct local file at C:\Users\samak\Grok4Gaming\index.html (verified to have the complete game, early attachStartListeners right after DOM selections, startGame that hides overlay first, full sound system, etc.). Please use the actual file content from the user's local disk for this update to ensure the live site gets the working button handler.
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grok 4 Arena</title>
+  <style>
+    :root {
+      --gold: #e6b15c;
+      --ember: #ff4d2e;
+      --paper: #f4ecdf;
+      --mute: #a39888;
+      --ink: #100e0c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; background: var(--ink); overflow: hidden; }
+    body {
+      font-family: Bahnschrift, "Segoe UI", sans-serif;
+      color: var(--paper);
+      user-select: none;
+      cursor: crosshair;
+    }
+    #view { display: block; width: 100%; height: 100%; }
+    #vignette, #hurt {
+      position: fixed; inset: 0; pointer-events: none;
+    }
+    #vignette {
+      background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.62) 100%);
+    }
+    #hurt {
+      background: radial-gradient(ellipse at center, transparent 35%, rgba(160, 20, 12, 0.85) 100%);
+      opacity: 0;
+    }
+    #hud { position: fixed; inset: 0; pointer-events: none; }
+    .top {
+      position: absolute; top: 22px; left: 26px; right: 26px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+    }
+    .score {
+      font-size: 42px; letter-spacing: -1px; line-height: 0.9; color: var(--paper);
+    }
+    .wave {
+      margin-top: 6px; color: var(--gold); letter-spacing: 0.28em;
+      font-size: 13px; text-transform: uppercase;
+    }
+    .combo { text-align: right; }
+    .combo b {
+      display: block; font-size: 28px; color: var(--gold); letter-spacing: 0.08em;
+    }
+    .timer {
+      margin-top: 6px; width: 120px; height: 3px; margin-left: auto;
+      background: rgba(255,255,255,0.12);
+    }
+    .timer i { display: block; height: 100%; width: 0; background: var(--gold); }
+    #boss {
+      position: absolute; top: 92px; left: 50%; transform: translateX(-50%);
+      width: min(420px, 70vw); text-align: center;
+    }
+    #boss span {
+      letter-spacing: 0.42em; font-size: 11px; color: var(--gold);
+    }
+    #boss .track {
+      margin-top: 6px; height: 6px; background: rgba(255,255,255,0.1);
+    }
+    #boss .track i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #a32012, var(--gold)); }
+    #announce {
+      position: absolute; top: 28%; left: 50%;
+      transform: translate(-50%, -50%) scale(1.15);
+      font-size: 64px; letter-spacing: 0.12em; font-weight: 600;
+      color: var(--paper); opacity: 0; white-space: nowrap;
+      text-shadow: 0 10px 40px rgba(0,0,0,0.65);
+    }
+    #announce.show { animation: slam 1.15s ease forwards; }
+    @keyframes slam {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(1.35); filter: blur(8px); }
+      18% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: blur(0); }
+      72% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%, -46%) scale(1); }
+    }
+    #crosshair {
+      position: absolute; left: 50%; top: 50%; width: 18px; height: 18px;
+      transform: translate(-50%, -50%);
+    }
+    #crosshair i {
+      position: absolute; background: rgba(244, 236, 223, 0.92);
+    }
+    #crosshair i:nth-child(1), #crosshair i:nth-child(2) { height: 2px; width: 7px; top: 8px; }
+    #crosshair i:nth-child(1) { left: -6px; }
+    #crosshair i:nth-child(2) { right: -6px; }
+    #crosshair i:nth-child(3), #crosshair i:nth-child(4) { width: 2px; height: 7px; left: 8px; }
+    #crosshair i:nth-child(3) { top: -6px; }
+    #crosshair i:nth-child(4) { bottom: -6px; }
+    #crosshair.hit i { background: var(--gold); }
+    .bottom {
+      position: absolute; left: 26px; bottom: 22px; display: flex; gap: 22px; align-items: flex-end;
+    }
+    .meter { width: 210px; }
+    .meter .label, .cool .label {
+      display: flex; justify-content: space-between;
+      font-size: 11px; letter-spacing: 0.18em; color: var(--mute); margin-bottom: 5px;
+    }
+    .track { height: 8px; background: rgba(255,255,255,0.1); }
+    .track i { display: block; height: 100%; width: 100%; }
+    #health { background: linear-gradient(90deg, #c4321a, #ffb089); }
+    #shield { background: #8fd0ff; width: 0; }
+    .cool { width: 92px; }
+    .cool .track { height: 8px; }
+    #dash { background: var(--paper); }
+    #grenade { background: var(--gold); }
+    #well {
+      position: absolute; right: 26px; bottom: 168px;
+      letter-spacing: 0.22em; font-size: 12px; color: var(--gold); opacity: 0;
+    }
+    #hint {
+      position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%);
+      color: var(--mute); letter-spacing: 0.08em; font-size: 13px;
+    }
+    #map {
+      position: absolute; right: 22px; bottom: 22px;
+      width: 132px; height: 132px; border-radius: 50%;
+      background: rgba(12,10,8,0.72); border: 1px solid rgba(230,177,92,0.45);
+    }
+    #floats { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .float {
+      position: absolute; font-size: 18px; font-weight: 600;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.8); transform: translate(-50%, -50%);
+    }
+    .screen {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+      background: rgba(8,7,6,0.78); pointer-events: auto; cursor: default;
+    }
+    .screen h1 {
+      font-size: 84px; line-height: 0.86; letter-spacing: -2px; font-weight: 600;
+    }
+    .screen h1 em { display: block; font-style: normal; color: var(--gold); }
+    .tag {
+      margin: 18px 0 28px; letter-spacing: 0.42em; font-size: 13px; color: var(--mute);
+    }
+    button {
+      font: inherit; letter-spacing: 0.22em; font-size: 14px;
+      background: var(--gold); color: #1a1208; border: 0;
+      padding: 14px 36px; cursor: pointer;
+    }
+    button:hover { background: var(--paper); }
+    .keys {
+      margin-top: 28px; max-width: 560px; color: var(--mute); line-height: 1.7; font-size: 14px;
+    }
+    .keys b { color: var(--paper); font-weight: 600; }
+    .fine { margin-top: 22px; color: #6e655b; font-size: 12px; letter-spacing: 0.14em; }
+    .hidden { display: none !important; }
+    #pause .row, #over .row { display: flex; gap: 12px; margin-top: 8px; align-items: center; }
+    label { letter-spacing: 0.14em; font-size: 13px; color: var(--mute); }
+    input[type="range"] { width: 160px; accent-color: var(--gold); }
+    #test-result {
+      position: fixed; left: 12px; bottom: 12px; z-index: 20;
+      max-width: 50vw; white-space: pre-wrap; font: 12px/1.4 Consolas, monospace;
+      color: #d6ffd2; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="vignette"></div>
+  <div id="hurt"></div>
+  <div id="floats"></div>
+  <div id="hud" class="hidden">
+    <div class="top">
+      <div>
+        <div class="score" id="score">0</div>
+        <div class="wave" id="wave">WAVE 1</div>
+      </div>
+      <div class="combo">
+        <b id="combo">×1</b>
+        <div class="timer"><i id="combo-bar"></i></div>
+      </div>
+    </div>
+    <div id="boss" class="hidden">
+      <span>WARDEN</span>
+      <div class="track"><i id="boss-bar"></i></div>
+    </div>
+    <div id="announce">WAVE 1</div>
+    <div id="crosshair"><i></i><i></i><i></i><i></i></div>
+    <div id="well">SUNWELL</div>
+    <div id="hint">Dash through them. The sunwell pierces, and it punishes.</div>
+    <div class="bottom">
+      <div class="meter">
+        <div class="label"><span>VITAL</span><span id="health-n">100</span></div>
+        <div class="track"><i id="health"></i></div>
+        <div class="track" style="margin-top:4px"><i id="shield"></i></div>
+      </div>
+      <div class="cool">
+        <div class="label"><span>DASH</span></div>
+        <div class="track"><i id="dash"></i></div>
+      </div>
+      <div class="cool">
+        <div class="label"><span>BOMB</span></div>
+        <div class="track"><i id="grenade"></i></div>
+      </div>
+    </div>
+    <canvas id="map" width="132" height="132"></canvas>
+  </div>
+  <div id="title" class="screen">
+    <h1>GROK 4<em>ARENA</em></h1>
+    <div class="tag">THE COLISEUM</div>
+    <button id="start" type="button">STEP IN</button>
+    <div class="keys">
+      <b>WASD</b> move · <b>mouse</b> look · <b>click</b> fire · <b>right mouse</b> aim<br>
+      <b>Shift</b> dash through them · <b>Q</b> bomb · stand in the gold well to pierce
+    </div>
+    <div class="fine" id="best-line"></div>
+  </div>
+  <div id="pause" class="screen hidden">
+    <h1 style="font-size:56px">HELD</h1>
+    <div class="tag">THE RING WAITS</div>
+    <div class="row">
+      <label for="sens">LOOK</label>
+      <input id="sens" type="range" min="0.0008" max="0.004" step="0.0001">
+    </div>
+    <div class="row" style="margin-top:18px">
+      <button id="resume" type="button">RETURN</button>
+      <button id="mute" type="button">MUTE</button>
+    </div>
+  </div>
+  <div id="over" class="screen hidden">
+    <h1 style="font-size:64px">FALLEN</h1>
+    <div class="tag" id="over-line">WAVE 1</div>
+    <button id="again" type="button">STEP IN AGAIN</button>
+  </div>
+  <pre id="test-result"></pre>
+  <script src="three.min.js"></script>
+  <script src="arena.js"></script>
+</body>
+</html>
