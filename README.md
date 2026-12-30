@@ -2,6 +2,10 @@
 
 A coliseum wave shooter. Open `index.html` in Chrome or Edge.
 
+![Wave 7 in the coliseum](docs/screenshots/hero-combat.jpg)
+
+![Warden fight on the sunwell](docs/screenshots/sunwell-warden.jpg)
+
 ## Controls
 
 - **WASD** move, **mouse** look
